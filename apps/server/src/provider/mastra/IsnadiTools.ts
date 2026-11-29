@@ -1,4 +1,5 @@
 import * as Predicate from "effect/Predicate";
+import { anthropic } from "@ai-sdk/anthropic";
 import { type ToolsInput } from "@mastra/core/agent";
 import { RequestContext } from "@mastra/core/request-context";
 import type { StandardSchemaWithJSON } from "@mastra/core/schema";
@@ -19,7 +20,7 @@ import { z } from "zod";
 import { createIsnadiMastraTools } from "../IsnadiMastraTools.ts";
 import { isCodexComputerUseTool } from "../CodexComputerUse.ts";
 import { type IsnadiMastraToolOptions } from "./IsnadiHarnessTypes.ts";
-import { controllerResourceId } from "./IsnadiMemory.ts";
+import { controllerModelId, controllerResourceId } from "./IsnadiMemory.ts";
 import { isnadiActionNeedsApproval } from "./IsnadiActions.ts";
 import {
   routineToolInputSchema,
@@ -240,13 +241,38 @@ export async function resolveIsnadiTools(
 
   return {
     ...approvalAwareTools(threadId, options.getThreadTools(threadId), options),
-    ...createIsnadiMastraTools(threadId, options.toolRuntime),
+    ...withProviderWebSearch(
+      controllerModelId(requestContext),
+      createIsnadiMastraTools(threadId, options.toolRuntime),
+    ),
     [ISNADI_PRODUCT_FEEDBACK_TOOL_NAME]: productFeedbackTool,
     ...(routineTool ? { [ISNADI_CREATE_ROUTINE_TOOL_NAME]: routineTool } : {}),
     ...(handoffTool ? { [ISNADI_HANDOFF_TOOL_NAME]: handoffTool } : {}),
     ...(listRoutinesTool ? { [ISNADI_LIST_ROUTINES_TOOL_NAME]: listRoutinesTool } : {}),
     ...(deleteRoutinesTool ? { [ISNADI_DELETE_ROUTINES_TOOL_NAME]: deleteRoutinesTool } : {}),
   };
+}
+
+/** The key Anthropic's search tool is registered under, as Mastra Code does. */
+export const ANTHROPIC_WEB_SEARCH_TOOL_NAME = "web_search";
+
+/**
+ * Isnadi has no search index, so the catalog WebSearch tool can only report
+ * that search is unavailable. A Claude bot allowed to search gets Anthropic's
+ * own web search instead. It runs inside the model call on the bot's Claude
+ * account. Mastra's provider-neutral `webSearchTool` placeholder cannot infer
+ * Anthropic from the `anthropic.messages` model, so the tool is named directly.
+ */
+export function withProviderWebSearch(modelId: string, tools: ToolsInput): ToolsInput {
+  if (!modelId.startsWith("anthropic/") || !Object.hasOwn(tools, "WebSearch")) return tools;
+
+  const search = anthropic.tools.webSearch_20250305({ maxUses: 5 });
+
+  if (search.type !== "provider") return tools;
+
+  const { WebSearch: _unavailable, ...rest } = tools;
+
+  return { ...rest, [ANTHROPIC_WEB_SEARCH_TOOL_NAME]: search };
 }
 
 export function approvalAwareTools(

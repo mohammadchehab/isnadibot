@@ -168,7 +168,8 @@ Changing the provider starts a fresh provider session with the same enabled tool
 
 Bots on Isnadi's runtime can read a public web page when you give them its address. They
 refuse local and private network addresses and read at most 2 MB of a page, noting when a page was
-cut short. Web search isn't available yet, so the bot says so and asks for a link instead.
+cut short. Bots on Claude can also search the web. On other providers web search isn't available
+yet, so the bot says so and asks for a link instead.
 
 A bot can hand part of a request to a temporary helper and use its answer. Up to three helpers can
 work at once for one request. Helpers can't start their own helpers, message you, or ask you for

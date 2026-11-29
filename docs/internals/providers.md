@@ -98,9 +98,11 @@ Redirects are followed up to five times, and every hop is parsed and resolved ag
 with a 2 MB cap and end with a truncation marker when cut. Each request has an idle timeout and an
 overall deadline.
 
-WebSearch is advertised but reports `status: "unavailable"` with no results. The Mastra providers
-expose no native search call that Isnadi can invoke, and Isnadi has no search index of its own, so the
-tool says so and suggests WebFetch instead of inventing results.
+Isnadi has no search index of its own. A Claude bot allowed WebSearch gets Anthropic's server-side
+`web_search` tool in its place (`withProviderWebSearch` in `provider/mastra/IsnadiTools.ts`), so the
+search runs inside the model call on the bot's Claude account, capped at five searches per call.
+Other providers keep the catalog WebSearch, which reports `status: "unavailable"` with no results and
+suggests WebFetch instead of inventing results.
 
 GenerateImage calls `runImageGenerationTool` in the image generation runtime, the same entry the
 `generate_image` MCP tool uses for legacy-bridge sessions. The tool is listed only when ChatGPT or
