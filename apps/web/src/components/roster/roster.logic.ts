@@ -18,8 +18,6 @@ export {
   blobShapeLabel,
   BLOB_COLORS,
   resolveBlobColor,
-  resolveBlobEyes,
-  resolveBlobOutline,
   isBotAvatarColor,
   resolveBlobRendering,
   randomBotAvatar,
@@ -54,7 +52,7 @@ type Translate = (message: string, params?: Record<string, string | number>) => 
 const englishTranslate: Translate = createTranslator("en").translate;
 
 /** What a bot is up to right now, driving the avatar animation and indicator. */
-export type RosterPresence = "idle" | "working" | "needs-you";
+export type RosterPresence = "idle" | "working" | "needs-you" | "blocked";
 
 /** Only live bot states get a light; row selection already marks the active bot. */
 export function resolveRosterIndicator(presence: RosterPresence): "needs-you" | "working" | null {
@@ -75,7 +73,8 @@ type PresenceShell = Pick<
  * input outrank a running turn: the bot is waiting on you, not working. The
  * running test mirrors the legacy sidebar's working indicator; background
  * liveness keeps the bot working while subagents or workflows run on after
- * the turn settles.
+ * the turn settles. A session that ended in an error leaves the bot blocked
+ * until its next turn.
  */
 export function resolveBotPresence(shell: PresenceShell | null): RosterPresence {
   if (shell === null) return "idle";
@@ -85,6 +84,8 @@ export function resolveBotPresence(shell: PresenceShell | null): RosterPresence 
   if (shell.session?.status === "running" && shell.session.activeTurnId != null) return "working";
 
   if (shell.backgroundLiveness === "working") return "working";
+
+  if (shell.session?.status === "error") return "blocked";
 
   return "idle";
 }
@@ -428,4 +429,47 @@ export function parseChatPath(pathname: string): RosterChatTarget | null {
 /** True when a pathname is a chat route worth remembering for a bot. */
 export function isRecordableChatPath(pathname: string): boolean {
   return parseChatPath(pathname) !== null;
+}
+
+/** Whether a sidebar bot row's squad thread runs up to the row above, down to the row below, or both. */
+export type SquadThread = { readonly up: boolean; readonly down: boolean };
+
+/**
+ * The squad thread for each bot row in the sidebar's ordered, unpinned list.
+ * Two neighbouring bot rows are joined when one squad holds both; a squad row
+ * or a bot outside the squad breaks the thread. Bots with no neighbour in a
+ * shared squad are left out.
+ */
+export function squadThreadsByBotId(
+  items: ReadonlyArray<RosterItemRef>,
+  groups: ReadonlyArray<Group>,
+): ReadonlyMap<string, SquadThread> {
+  const squadsByBot = new Map<string, Set<string>>();
+
+  for (const group of groups) {
+    for (const member of group.members.filter(isGroupBotMember)) {
+      const squads = squadsByBot.get(member.botId) ?? new Set<string>();
+      squads.add(group.id);
+      squadsByBot.set(member.botId, squads);
+    }
+  }
+
+  const joined = (a: RosterItemRef | undefined, b: RosterItemRef | undefined) => {
+    if (a?.kind !== "bot" || b?.kind !== "bot") return false;
+
+    const squads = squadsByBot.get(b.id);
+
+    return [...(squadsByBot.get(a.id) ?? [])].some((id) => squads?.has(id) ?? false);
+  };
+
+  const threads = new Map<string, SquadThread>();
+
+  items.forEach((item, index) => {
+    const up = joined(items[index - 1], item);
+    const down = joined(item, items[index + 1]);
+
+    if (item.kind === "bot" && (up || down)) threads.set(item.id, { up, down });
+  });
+
+  return threads;
 }
