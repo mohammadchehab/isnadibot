@@ -55,6 +55,8 @@
   --computer-control-indicator: var(--color-amber-500);
   --quit-prompt: var(--color-neutral-700);
   --plugin-connected: var(--color-emerald-500);
+  /* The dashed thread that joins a squad's bots down the sidebar. */
+  --squad-thread: #456b41;
   --memory-approval-indicator: var(--color-amber-400);
   --telemetry-status-foreground: var(--color-amber-700);
   --success: var(--color-emerald-500);

@@ -46,6 +46,7 @@ import {
   orderRosterBotsForShortcuts,
   resolveAdjacentRosterBot,
   resolveRosterShortcutBot,
+  squadThreadsByBotId,
   type RosterItemRef,
 } from "./roster.logic";
 import { RosterDragLifecycle } from "./roster.pointer";
@@ -180,6 +181,11 @@ export default function BotRosterSidebar({ chrome = "full" }: { chrome?: "full" 
       ...visibleBots.map((bot) => ({ kind: "bot" as const, id: bot.id })),
     ].filter(remaining);
   }, [liveItem, pinnedKeys, unassignedItems, visibleBots, visibleGroups]);
+
+  const squadThreads = useMemo(
+    () => squadThreadsByBotId(visibleUnassignedItems, groups),
+    [visibleUnassignedItems, groups],
+  );
 
   const rosterListItems = useMemo(
     () =>
@@ -583,6 +589,7 @@ export default function BotRosterSidebar({ chrome = "full" }: { chrome?: "full" 
                                             setSteeringBot({ name: bot.name, ref })
                                           }
                                           sortable={bag}
+                                          squadThread={squadThreads.get(bot.id)}
                                         />
                                       );
                                     })()

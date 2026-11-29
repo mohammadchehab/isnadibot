@@ -15,6 +15,7 @@ import {
   resolveAdjacentRosterBot,
   resolveRosterShortcutBot,
   rosterZoneHeading,
+  squadThreadsByBotId,
 } from "./roster.logic";
 import { bot } from "./roster.test-support";
 import type { Group } from "./types";
@@ -382,5 +383,40 @@ describe("resolveAdjacentRosterBot", () => {
     expect(resolveAdjacentRosterBot("thread.jump.1", ordered, "a")).toBeNull();
     expect(resolveAdjacentRosterBot("thread.next", [ordered[0]!], "a")).toBeNull();
     expect(resolveAdjacentRosterBot("thread.next", [], null)).toBeNull();
+  });
+});
+
+describe("squadThreadsByBotId", () => {
+  const squad = (id: string, botIds: ReadonlyArray<string>): Group => ({
+    id,
+    name: id,
+    bossBotId: null,
+    members: botIds.map((botId) => ({ kind: "bot", botId: BotId.make(botId), role: "specialist" })),
+    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-08-01T00:00:00.000Z",
+  });
+
+  const row = (id: string) => ({ kind: "bot" as const, id });
+
+  it("joins neighbouring bots of one squad and stops at a bot outside it", () => {
+    const threads = squadThreadsByBotId(
+      [row("coach"), row("scout"), row("writer"), row("solo")],
+      [squad("job-hunt", ["coach", "scout", "writer"])],
+    );
+
+    expect(Object.fromEntries(threads)).toEqual({
+      coach: { up: false, down: true },
+      scout: { up: true, down: true },
+      writer: { up: true, down: false },
+    });
+  });
+
+  it("breaks the thread at a squad row and between bots of different squads", () => {
+    const threads = squadThreadsByBotId(
+      [row("coach"), { kind: "group", id: "job-hunt" }, row("scout"), row("brand")],
+      [squad("job-hunt", ["coach", "scout"]), squad("marketing", ["brand"])],
+    );
+
+    expect(threads.size).toBe(0);
   });
 });

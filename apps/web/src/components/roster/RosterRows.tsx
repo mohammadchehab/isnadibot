@@ -35,6 +35,7 @@ import {
   type RosterItemRef,
   type RosterLastMessage,
   type RosterPresence,
+  type SquadThread,
 } from "./roster.logic";
 import type { Bot, Group } from "./types";
 import { useBotChatTarget, useBotThreadCandidate } from "./useBotThreadRef";
@@ -154,6 +155,7 @@ export const BotRosterRow = memo(function BotRosterRow({
   onArchive,
   onSteer,
   sortable,
+  squadThread,
 }: {
   bot: Bot;
   lastMessage: RosterLastMessage | null;
@@ -171,6 +173,8 @@ export const BotRosterRow = memo(function BotRosterRow({
   /** Opens the steer dialog for the chat whose turn is running. */
   onSteer: (bot: Bot, ref: ScopedThreadRef) => void;
   sortable: SortableRosterRowBag;
+  /** Joins this row's avatar to its squad neighbours; unpinned rows only. */
+  squadThread?: SquadThread | undefined;
 }) {
   const { t, formatDate } = useI18n();
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -220,6 +224,16 @@ export const BotRosterRow = memo(function BotRosterRow({
                 : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
         )}
       >
+        {squadThread && !pinned ? (
+          <span aria-hidden className="pointer-events-none absolute inset-y-0 start-7">
+            {squadThread.up ? (
+              <span className="squad-thread absolute -top-px bottom-1/2 start-0" />
+            ) : null}
+            {squadThread.down ? (
+              <span className="squad-thread absolute top-1/2 -bottom-px start-0" />
+            ) : null}
+          </span>
+        ) : null}
         <button
           type="button"
           data-roster-row={rosterItemKey({ kind: "bot", id: bot.id })}
@@ -232,7 +246,11 @@ export const BotRosterRow = memo(function BotRosterRow({
               : "items-center gap-2.5 rounded-lg px-2 py-1.5 text-start",
           )}
         >
-          <RosterAvatar bot={bot} presence={presence} className={pinned ? "size-12" : "size-10"} />
+          <RosterAvatar
+            bot={bot}
+            presence={presence}
+            className={pinned ? "size-12" : "relative z-1 size-10"}
+          />
           {pinned ? (
             <span className="flex max-w-full items-center gap-1">
               {unread ? <UnreadDot /> : null}

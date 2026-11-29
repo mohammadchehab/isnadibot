@@ -430,3 +430,46 @@ export function parseChatPath(pathname: string): RosterChatTarget | null {
 export function isRecordableChatPath(pathname: string): boolean {
   return parseChatPath(pathname) !== null;
 }
+
+/** Whether a sidebar bot row's squad thread runs up to the row above, down to the row below, or both. */
+export type SquadThread = { readonly up: boolean; readonly down: boolean };
+
+/**
+ * The squad thread for each bot row in the sidebar's ordered, unpinned list.
+ * Two neighbouring bot rows are joined when one squad holds both; a squad row
+ * or a bot outside the squad breaks the thread. Bots with no neighbour in a
+ * shared squad are left out.
+ */
+export function squadThreadsByBotId(
+  items: ReadonlyArray<RosterItemRef>,
+  groups: ReadonlyArray<Group>,
+): ReadonlyMap<string, SquadThread> {
+  const squadsByBot = new Map<string, Set<string>>();
+
+  for (const group of groups) {
+    for (const member of group.members.filter(isGroupBotMember)) {
+      const squads = squadsByBot.get(member.botId) ?? new Set<string>();
+      squads.add(group.id);
+      squadsByBot.set(member.botId, squads);
+    }
+  }
+
+  const joined = (a: RosterItemRef | undefined, b: RosterItemRef | undefined) => {
+    if (a?.kind !== "bot" || b?.kind !== "bot") return false;
+
+    const squads = squadsByBot.get(b.id);
+
+    return [...(squadsByBot.get(a.id) ?? [])].some((id) => squads?.has(id) ?? false);
+  };
+
+  const threads = new Map<string, SquadThread>();
+
+  items.forEach((item, index) => {
+    const up = joined(items[index - 1], item);
+    const down = joined(item, items[index + 1]);
+
+    if (item.kind === "bot" && (up || down)) threads.set(item.id, { up, down });
+  });
+
+  return threads;
+}

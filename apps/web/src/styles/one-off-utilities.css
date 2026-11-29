@@ -197,3 +197,10 @@
 @utility transition-entrance-fade {
   transition: opacity 300ms ease;
 }
+
+/* The dashed squad thread between sidebar avatars: 2px wide, 6px dashes, 4px gaps. */
+@utility squad-thread {
+  width: 2px;
+  margin-inline-start: -1px;
+  background: repeating-linear-gradient(to bottom, var(--squad-thread) 0 6px, transparent 6px 10px);
+}
